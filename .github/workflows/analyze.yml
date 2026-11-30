@@ -46,7 +46,9 @@ jobs:
       - name: Analyze
         env:
           HN_ACCESS_TOKEN: ${{ secrets.HN_ACCESS_TOKEN }}
-        run: python tools/reel_analyze.py "${{ inputs.url }}" "${{ inputs.username }}"
+          REEL_URL: ${{ inputs.url }}
+          REEL_USER: ${{ inputs.username }}
+        run: python tools/reel_analyze.py "$REEL_URL" "$REEL_USER"
       - uses: actions/upload-artifact@v4
         with:
           name: reel-analysis
