@@ -83,11 +83,15 @@ if os.path.exists(video):
                                  capture_output=True).stdout
             audio = np.frombuffer(pcm, np.int16).astype(np.float32) / 32768.0
             segs, inf = model.transcribe(audio, vad_filter=True)
+            lang = inf.language
+            if lang in ("pa", "ur", "ne", "mr", "sd", "gu", "bn", "sa"):   # Haryanvi/Hindi speech is often misdetected
+                lang = "hi"
+                segs, inf = model.transcribe(audio, vad_filter=True, language="hi")
             lines = [f"[{s.start:5.1f}s] {s.text.strip()}" for s in segs]
-            info["speech_language"] = f"{inf.language} ({inf.language_probability:.0%})"
+            info["speech_language"] = lang
             tr = ""
             if inf.language != "en" and lines:
-                segs2, _ = model.transcribe(audio, vad_filter=True, task="translate")
+                segs2, _ = model.transcribe(audio, vad_filter=True, task="translate", language=lang)
                 tr = "\n\n--- English translation ---\n" + "\n".join(f"[{s.start:5.1f}s] {s.text.strip()}" for s in segs2)
             open(os.path.join(OUT, "transcript.txt"), "w").write(("\n".join(lines) or "(no speech detected - music only)") + tr)
         except Exception as e:
