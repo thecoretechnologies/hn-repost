@@ -12,7 +12,7 @@ on:
 concurrency:
   group: analyze-${{ github.run_id }}
 permissions:
-  contents: read
+  contents: write
 jobs:
   analyze:
     runs-on: ubuntu-latest
@@ -49,8 +49,14 @@ jobs:
           REEL_URL: ${{ inputs.url }}
           REEL_USER: ${{ inputs.username }}
         run: python tools/reel_analyze.py "$REEL_URL" "$REEL_USER"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: reel-analysis
-          path: out/
-          retention-days: 7
+      - name: Save results to the "analysis" branch
+        env:
+          REEL_URL: ${{ inputs.url }}
+        run: |
+          CODE=$(python3 -c "import re,os;m=re.search(r'/(?:reel|reels|p|tv)/([\w-]+)',os.environ['REEL_URL']);print(m.group(1) if m else 'unknown')")
+          mkdir -p /tmp/res && cp -r out "/tmp/res/$CODE"
+          git config user.name hn-bot; git config user.email hn-bot@users.noreply.github.com
+          if git fetch -q --depth 1 origin analysis; then git checkout -q -B analysis FETCH_HEAD; else git checkout -q --orphan analysis; git rm -rqf . ; fi
+          rm -rf "$CODE" && cp -r "/tmp/res/$CODE" "$CODE"
+          git add "$CODE" && git commit -qm "analysis $CODE" && git push -q origin analysis
+          echo "saved to analysis/$CODE"
