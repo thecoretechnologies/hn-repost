@@ -1,0 +1,54 @@
+name: analyze-reel
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Instagram reel or post link
+        required: true
+      username:
+        description: Optional account username (helps the API fallback)
+        required: false
+        default: ""
+concurrency:
+  group: analyze-${{ github.run_id }}
+permissions:
+  contents: read
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore package cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/aptdebs
+          key: apt-${{ runner.os }}-ffmpeg-tesseract-hin-v1
+      - name: Install
+        run: |
+          sudo rm -f /var/lib/man-db/auto-update
+          PKGS="ffmpeg tesseract-ocr tesseract-ocr-eng tesseract-ocr-hin"
+          mkdir -p ~/aptdebs/partial
+          if ! (ls ~/aptdebs/*.deb >/dev/null 2>&1 && sudo dpkg -i ~/aptdebs/*.deb >/dev/null 2>&1 && which tesseract ffmpeg >/dev/null && tesseract --list-langs | grep -q hin); then
+            sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends -o Dir::Cache::archives=$HOME/aptdebs $PKGS >/dev/null
+            sudo chown -R $USER ~/aptdebs
+          fi
+          pip install -q yt-dlp faster-whisper requests
+      - name: Save package cache
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: ~/aptdebs
+          key: apt-${{ runner.os }}-ffmpeg-tesseract-hin-v1
+      - name: Analyze
+        env:
+          HN_ACCESS_TOKEN: ${{ secrets.HN_ACCESS_TOKEN }}
+        run: python tools/reel_analyze.py "${{ inputs.url }}" "${{ inputs.username }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reel-analysis
+          path: out/
+          retention-days: 7
