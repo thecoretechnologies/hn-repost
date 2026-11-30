@@ -63,8 +63,14 @@ if os.path.exists(video):
     # on-screen text
     texts = []
     for p in sorted(glob.glob(os.path.join(OUT, "frame_*.jpg"))):
-        t = subprocess.run(["tesseract", p, "-", "-l", "eng+hin", "--psm", "11"], capture_output=True, text=True).stdout
-        t = " ".join(w for w in t.split() if len(w) > 1)
+        tsv = subprocess.run(["tesseract", p, "-", "-l", "eng+hin", "--psm", "11", "tsv"], capture_output=True, text=True).stdout
+        words = []
+        for row in tsv.splitlines()[1:]:
+            c = row.split("\t")
+            if len(c) == 12 and c[11].strip() and float(c[10]) >= 80 and len(c[11].strip()) >= 3 \
+                    and re.search(r"[A-Za-z0-9\u0900-\u097F]{3}", c[11]):
+                words.append(c[11].strip())
+        t = " ".join(words)
         if t: texts.append(f"[{os.path.basename(p)[9:15]}] {t}")
     open(os.path.join(OUT, "onscreen_text.txt"), "w").write("\n".join(texts))
     # speech
@@ -72,12 +78,16 @@ if os.path.exists(video):
         try:
             from faster_whisper import WhisperModel
             model = WhisperModel("small", compute_type="int8")
-            segs, inf = model.transcribe(video, vad_filter=True)
+            import numpy as np   # decode with ffmpeg (avoids PyAV version clashes)
+            pcm = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", video, "-f", "s16le", "-ac", "1", "-ar", "16000", "-"],
+                                 capture_output=True).stdout
+            audio = np.frombuffer(pcm, np.int16).astype(np.float32) / 32768.0
+            segs, inf = model.transcribe(audio, vad_filter=True)
             lines = [f"[{s.start:5.1f}s] {s.text.strip()}" for s in segs]
             info["speech_language"] = f"{inf.language} ({inf.language_probability:.0%})"
             tr = ""
             if inf.language != "en" and lines:
-                segs2, _ = model.transcribe(video, vad_filter=True, task="translate")
+                segs2, _ = model.transcribe(audio, vad_filter=True, task="translate")
                 tr = "\n\n--- English translation ---\n" + "\n".join(f"[{s.start:5.1f}s] {s.text.strip()}" for s in segs2)
             open(os.path.join(OUT, "transcript.txt"), "w").write(("\n".join(lines) or "(no speech detected - music only)") + tr)
         except Exception as e:
