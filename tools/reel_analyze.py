@@ -16,7 +16,7 @@ if m:
     except ValueError:
         pass
 video = os.path.join(OUT, "reel.mp4")
-r = subprocess.run(["yt-dlp", "-q", "--no-warnings", "-f", "mp4/bestvideo*+bestaudio/best", "--merge-output-format", "mp4",
+r = subprocess.run(["yt-dlp", "-q", "--no-warnings", "-f", "bestvideo*+bestaudio/best", "-S", "res,br", "--merge-output-format", "mp4",
                     "--write-info-json", "-o", os.path.join(OUT, "reel.%(ext)s"), url], capture_output=True, text=True)
 info["download"] = "yt-dlp" if os.path.exists(video) else f"yt-dlp failed: {r.stderr.strip()[-300:]}"
 for p in glob.glob(os.path.join(OUT, "*.info.json")):
@@ -96,6 +96,6 @@ if os.path.exists(video):
             open(os.path.join(OUT, "transcript.txt"), "w").write(("\n".join(lines) or "(no speech detected - music only)") + tr)
         except Exception as e:
             open(os.path.join(OUT, "transcript.txt"), "w").write(f"(transcription failed: {e})")
-    os.remove(video)
+    pass  # keep video (HQ download branch)
 json.dump(info, open(os.path.join(OUT, "info.json"), "w"), indent=1, ensure_ascii=False, default=str)
 print(json.dumps(info, indent=1, ensure_ascii=False, default=str)[:3000])
