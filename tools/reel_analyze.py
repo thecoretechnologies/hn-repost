@@ -96,6 +96,6 @@ if os.path.exists(video):
             open(os.path.join(OUT, "transcript.txt"), "w").write(("\n".join(lines) or "(no speech detected - music only)") + tr)
         except Exception as e:
             open(os.path.join(OUT, "transcript.txt"), "w").write(f"(transcription failed: {e})")
-    os.remove(video)
+    pass  # keep reel.mp4
 json.dump(info, open(os.path.join(OUT, "info.json"), "w"), indent=1, ensure_ascii=False, default=str)
 print(json.dumps(info, indent=1, ensure_ascii=False, default=str)[:3000])
